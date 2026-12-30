@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#101426">
+<title>Star Rush</title>
+<style>
+:root{color-scheme:dark;--bg:#101426;--panel:#1b2340;--accent:#8ef0d0;--gold:#ffd166}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#fff;touch-action:manipulation}
+body{display:flex;align-items:center;justify-content:center;padding:env(safe-area-inset-top) 14px env(safe-area-inset-bottom)}
+.game{width:min(100%,520px);height:min(900px,100%);display:flex;flex-direction:column;gap:12px}
+header{display:flex;justify-content:space-between;align-items:center;padding:8px 4px}
+h1{font-size:25px;margin:0;letter-spacing:.5px}.sub{font-size:12px;color:#aeb9d8;margin-top:3px}
+.stats{display:flex;gap:8px}.stat{background:var(--panel);padding:9px 12px;border-radius:13px;text-align:center;min-width:68px}.stat small{display:block;color:#aeb9d8;font-size:10px}.stat b{font-size:20px}
+.arena{position:relative;flex:1;min-height:300px;border:1px solid #303b61;border-radius:24px;overflow:hidden;background:radial-gradient(circle at 50% 40%,#28365e 0,#17203b 48%,#11172b 100%);box-shadow:0 18px 55px #0005;touch-action:pan-y}
+.arena:before{content:"";position:absolute;inset:0;opacity:.25;background-image:radial-gradient(#fff 1px,transparent 1px);background-size:27px 27px;pointer-events:none}
+.target{position:absolute;border:0;background:transparent;font-size:42px;line-height:1;width:68px;height:68px;display:grid;place-items:center;filter:drop-shadow(0 5px 10px #0008);animation:pop .16s ease-out;cursor:pointer;-webkit-tap-highlight-color:transparent}
+@keyframes pop{from{transform:scale(.5)}to{transform:scale(1)}}
+.overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:26px;background:#0c1225c9;backdrop-filter:blur(5px);z-index:5}
+.overlay h2{font-size:29px;margin:0 0 8px}.overlay p{color:#c3cce5;line-height:1.5;max-width:290px;margin:0 0 20px}
+button.action{border:0;border-radius:15px;background:var(--accent);color:#10221f;font-weight:800;font-size:16px;padding:14px 25px;min-height:50px;box-shadow:0 6px 0 #4aa98e}
+button.action:active{transform:translateY(3px);box-shadow:0 3px 0 #4aa98e}
+.bottom{display:flex;gap:10px}.bottom button{flex:1;border:1px solid #364365;border-radius:14px;background:#1b2340;color:#eaf0ff;padding:12px;font-size:14px;min-height:46px}
+.tip{text-align:center;color:#8f9cbd;font-size:11px;padding-bottom:3px}
+</style>
+</head>
+<body>
+<main class="game">
+<header><div><h1>⭐ STAR RUSH</h1><div class="sub">Tangkap bintang sebanyak mungkin!</div></div>
+<div class="stats"><div class="stat"><small>SKOR</small><b id="score">0</b></div><div class="stat"><small>WAKTU</small><b id="time">30</b></div><div class="stat"><small>REKOR</small><b id="best">0</b></div></div></header>
+<section class="arena" id="arena" aria-label="Area permainan">
+<div class="overlay" id="overlay"><h2>Siap main?</h2><p>Tap bintang yang muncul sebelum waktunya habis. Bintang emas bernilai 3 poin!</p><button class="action" id="start">MULAI GAME</button></div>
+</section>
+<div class="bottom"><button id="sound">🔊 Suara: Aktif</button><button id="restart">↻ Ulangi</button></div>
+<div class="tip">Dibuat untuk layar sentuh • Mainkan dengan satu jari</div>
+</main>
+<script>
+const arena=document.getElementById('arena'),overlay=document.getElementById('overlay');
+const scoreEl=document.getElementById('score'),timeEl=document.getElementById('time'),bestEl=document.getElementById('best');
+let score=0,time=30,running=false,tick=null,spawn=null,soundOn=true,audio=null;
+let best=Number(localStorage.getItem('starrush_best')||0);bestEl.textContent=best;
+function beep(freq=600,dur=.06){if(!soundOn)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();let o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;g.gain.value=.045;o.connect(g);g.connect(audio.destination);o.start();g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+dur);o.stop(audio.currentTime+dur)}catch(e){}}
+function clearTargets(){arena.querySelectorAll('.target').forEach(x=>x.remove())}
+function makeTarget(){if(!running)return;let b=document.createElement('button');b.className='target';let gold=Math.random()<.18;b.textContent=gold?'🌟':'⭐';b.setAttribute('aria-label',gold?'Bintang emas, tiga poin':'Bintang');let size=68,maxX=Math.max(0,arena.clientWidth-size),maxY=Math.max(0,arena.clientHeight-size);b.style.left=Math.random()*maxX+'px';b.style.top=Math.random()*maxY+'px';b.addEventListener('pointerdown',e=>{e.preventDefault();if(!running)return;score+=gold?3:1;scoreEl.textContent=score;beep(gold?880:620);b.remove();});arena.appendChild(b);setTimeout(()=>b.remove(),1250)}
+function end(){running=false;clearInterval(tick);clearInterval(spawn);clearTargets();if(score>best){best=score;localStorage.setItem('starrush_best',best);bestEl.textContent=best}overlay.innerHTML=`<h2>Waktu habis! 🎉</h2><p>Skor kamu <b>${score}</b> poin.<br>${score>=best?'Rekor baru!':'Coba pecahkan rekor kamu!'}</p><button class="action" id="again">MAIN LAGI</button>`;overlay.style.display='flex';document.getElementById('again').onclick=startGame;beep(420,.15)}
+function startGame(){score=0;time=30;running=true;scoreEl.textContent=score;timeEl.textContent=time;overlay.style.display='none';clearTargets();clearInterval(tick);clearInterval(spawn);makeTarget();spawn=setInterval(makeTarget,620);tick=setInterval(()=>{time--;timeEl.textContent=time;if(time<=0)end()},1000)}
+document.getElementById('start').onclick=startGame;document.getElementById('restart').onclick=startGame;
+document.getElementById('sound').onclick=()=>{soundOn=!soundOn;document.getElementById('sound').textContent=soundOn?'🔊 Suara: Aktif':'🔇 Suara: Mati';if(soundOn)beep()};
+</script>
+</body></html>
